@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Lanchas y Tiburones - Cartas</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            overflow: hidden;
+            background-color: #020617; /* Fondo base muy oscuro para el tornado */
+            touch-action: manipulation;
+            margin: 0;
+            padding: 0;
+        }
+        
+        .hidden { display: none !important; }
+        img { position: relative; background-color: transparent; color: transparent; }
+
+        /* --- PANTALLA DE CARGA: FONDO AZUL OCÉANO Y BRÚJULA CON GRAVEDAD --- */
+        #loading-screen {
+            position: fixed; inset: 0; z-index: 3000;
+            background: radial-gradient(circle at center, #0ea5e9 0%, #0369a1 50%, #082f49 100%);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            transition: opacity 0.5s ease-out, visibility 0.5s; perspective: 2000px;
+        }
+
+        .realistic-compass {
+            width: 260px; height: 260px; position: relative; transform-style: preserve-3d;
+            animation: compass-breathe 4s ease-in-out infinite alternate;
+        }
+
+        @keyframes compass-breathe {
+            0% { transform: translateY(0) rotateX(15deg) rotateY(-5deg); filter: drop-shadow(0 20px 30px rgba(0,0,0,0.5)); }
+            100% { transform: translateY(-10px) rotateX(25deg) rotateY(5deg); filter: drop-shadow(0 40px 50px rgba(0,0,0,0.7)); }
+        }
+
+        .compass-case {
+            position: absolute; inset: 0; border-radius: 50%;
+            background: conic-gradient(#451a03 0deg, #d97706 45deg, #291002 90deg, #f59e0b 135deg, #451a03 180deg, #d97706 225deg, #291002 270deg, #f59e0b 315deg, #451a03 360deg);
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.9), 0 20px 40px rgba(0,0,0,0.9), 0 0 0 8px #1a0a01, 0 0 30px 5px rgba(180, 83, 9, 0.6);
+            display: flex; align-items: center; justify-content: center; transform-style: preserve-3d;
+        }
+
+        .compass-face {
+            width: 86%; height: 86%; border-radius: 50%; background: #e2e8f0; 
+            box-shadow: inset 0 0 30px rgba(0,0,0,0.8); position: relative; display: flex; align-items: center; justify-content: center;
+            background-image: repeating-conic-gradient(from 0deg, transparent 0deg 2deg, rgba(0,0,0,0.3) 2deg 3deg);
+        }
+
+        .compass-face::after {
+            content: 'N'; position: absolute; top: 15px;
+            font-family: Arial, Helvetica, sans-serif; font-weight: 900; font-size: 2.5rem; color: #7f1d1d; text-shadow: 0 2px 2px rgba(0,0,0,0.4);
+        }
+
+        .compass-needle-wrapper {
+            position: absolute; width: 14px; height: 190px; z-index: 10; filter: drop-shadow(5px 15px 5px rgba(0,0,0,0.7));
+        }
+        .compass-needle-north {
+            position: absolute; top: 0; left: 0; width: 100%; height: 50%;
+            background: linear-gradient(90deg, #991b1b 0%, #ef4444 50%, #450a0a 100%);
+            clip-path: polygon(50% 0%, 100% 100%, 0% 100%);
+        }
+        .compass-needle-south {
+            position: absolute; bottom: 0; left: 0; width: 100%; height: 50%;
+            background: linear-gradient(90deg, #64748b 0%, #cbd5e1 50%, #0f172a 100%);
+            clip-path: polygon(0% 0%, 100% 0%, 50% 100%);
+        }
+        .compass-pin {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 20px; height: 20px; border-radius: 50%;
+            background: radial-gradient(circle, #fbbf24, #78350f); box-shadow: 0 4px 6px rgba(0,0,0,0.8); z-index: 20;
+        }
+
+        .needle-going-crazy { animation: crazy-spin 9s cubic-bezier(0.8, 0, 0.9, 1) forwards; }
+        @keyframes crazy-spin {
+            0% { transform: rotate(0deg); }
+            50% { transform: rotate(720deg); }
+            80% { transform: rotate(3600deg); }
+            100% { transform: rotate(20000deg); }
+        }
+
+        /* Físicas de Cristal Roto */
+        .compass-glass-container {
+            position: absolute; inset: -2px; z-index: 30; transform-style: preserve-3d; border-radius: 50%;
+        }
+        .glass-shard {
+            position: absolute; inset: 0;
+            background: radial-gradient(circle at center, rgba(255,255,255,0.3) 0%, rgba(255,255,255,0.0) 100%);
+            border: 1px solid rgba(255,255,255,0.5); opacity: 0; transform-origin: center;
+        }
+
+        .s-1 { clip-path: polygon(50% 50%, 0% 0%, 50% 0%); } .s-2 { clip-path: polygon(50% 50%, 50% 0%, 100% 0%); }
+        .s-3 { clip-path: polygon(50% 50%, 100% 0%, 100% 50%); } .s-4 { clip-path: polygon(50% 50%, 100% 50%, 100% 100%); }
+        .s-5 { clip-path: polygon(50% 50%, 100% 100%, 50% 100%); } .s-6 { clip-path: polygon(50% 50%, 50% 100%, 0% 100%); }
+        .s-7 { clip-path: polygon(50% 50%, 0% 100%, 0% 50%); } .s-8 { clip-path: polygon(50% 50%, 0% 50%, 0% 0%); }
+
+        .compass-exploding { animation: hide-compass 0.1s 1.5s forwards; }
+        .compass-exploding .glass-shard { animation: gravity-shatter 1.5s cubic-bezier(0.2, 1, 0.5, 1) forwards; }
+        
+        .compass-exploding .s-1 { animation-name: g-phys-1; } .compass-exploding .s-2 { animation-name: g-phys-2; }
+        .compass-exploding .s-3 { animation-name: g-phys-3; } .compass-exploding .s-4 { animation-name: g-phys-4; }
+        .compass-exploding .s-5 { animation-name: g-phys-5; } .compass-exploding .s-6 { animation-name: g-phys-6; }
+        .compass-exploding .s-7 { animation-name: g-phys-7; } .compass-exploding .s-8 { animation-name: g-phys-8; }
+
+        @keyframes hide-compass { to { opacity: 0; visibility: hidden; } }
+
+        @keyframes g-phys-1 { 0% { opacity: 1; transform: translate3d(0,0,0) } 40% { transform: translate3d(-100px, -150px, 400px) rotate(45deg); opacity: 1; } 100% { transform: translate3d(-200px, 800px, 600px) rotate(90deg); opacity: 0; } }
+        @keyframes g-phys-2 { 0% { opacity: 1; transform: translate3d(0,0,0) } 40% { transform: translate3d(100px, -200px, 350px) rotate(-45deg); opacity: 1; } 100% { transform: translate3d(200px, 800px, 500px) rotate(-90deg); opacity: 0; } }
+        @keyframes g-phys-3 { 0% { opacity: 1; transform: translate3d(0,0,0) } 40% { transform: translate3d(200px, -50px, 500px) rotate(60deg); opacity: 1; } 100% { transform: translate3d(400px, 900px, 700px) rotate(120deg); opacity: 0; } }
+        @keyframes g-phys-4 { 0% { opacity: 1; transform: translate3d(0,0,0) } 40% { transform: translate3d(150px, 100px, 450px) rotate(-60deg); opacity: 1; } 100% { transform: translate3d(300px, 1000px, 600px) rotate(-120deg); opacity: 0; } }
+        @keyframes g-phys-5 { 0% { opacity: 1; transform: translate3d(0,0,0) } 40% { transform: translate3d(50px, 150px, 550px) rotate(80deg); opacity: 1; } 100% { transform: translate3d(100px, 1100px, 800px) rotate(180deg); opacity: 0; } }
+        @keyframes g-phys-6 { 0% { opacity: 1; transform: translate3d(0,0,0) } 40% { transform: translate3d(-100px, 150px, 400px) rotate(-80deg); opacity: 1; } 100% { transform: translate3d(-200px, 1000px, 500px) rotate(-180deg); opacity: 0; } }
+        @keyframes g-phys-7 { 0% { opacity: 1; transform: translate3d(0,0,0) } 40% { transform: translate3d(-200px, 50px, 500px) rotate(120deg); opacity: 1; } 100% { transform: translate3d(-400px, 900px, 700px) rotate(240deg); opacity: 0; } }
+        @keyframes g-phys-8 { 0% { opacity: 1; transform: translate3d(0,0,0) } 40% { transform: translate3d(-150px, -100px, 450px) rotate(-120deg); opacity: 1; } 100% { transform: translate3d(-300px, 800px, 600px) rotate(-240deg); opacity: 0; } }
+
+        .white-flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 3001; }
+        .white-flash.active { animation: flash-anim 1.5s ease-out forwards; }
+        @keyframes flash-anim { 0% { opacity: 0; } 10% { opacity: 1; } 100% { opacity: 0; } }
+
+        .loading-text {
+            margin-top: 60px; font-family: Arial, Helvetica, sans-serif; font-size: 2rem; font-weight: 900; color: #ffffff;
+            text-shadow: 0 0 20px rgba(0,0,0,0.8); animation: text-pulse 0.8s infinite alternate;
+        }
+        @keyframes text-pulse { from { opacity: 0.5; } to { opacity: 1; } }
+
+        /* --- MENÚ DE INICIO: COLORES EXACTOS DEL JUEGO --- */
+        #main-menu { 
+            background: linear-gradient(135deg, #2fac67, #135833, #e30613, #7a040b);
+            background-size: 400% 400%; animation: smooth-bg-pan 10s ease-in-out infinite alternate;
+            transition: opacity 0.5s ease-out, visibility 0.5s; overflow: hidden; perspective: 1000px;
+        }
+        @keyframes smooth-bg-pan { 0% { background-position: 0% 0%; } 100% { background-position: 100% 100%; } }
+
+        /* Título Lúdico con Efecto Agua (Tipografía Arial) */
+        .title-wrapper { filter: drop-shadow(0 15px 25px rgba(0,0,0,0.8)); margin-bottom: 2rem; }
+        .game-title-epic {
+            font-family: Arial, Helvetica, sans-serif; font-size: 5rem; text-align: center; font-weight: 900; line-height: 1.1;
+            background: linear-gradient(180deg, #ffffff 0%, #7dd3fc 40%, #0284c7 60%, #ffffff 100%); background-size: 100% 200%;
+            color: transparent; -webkit-background-clip: text; background-clip: text;
+            animation: water-text-flow 3s ease-in-out infinite alternate, float-title 3s ease-in-out infinite alternate;
+        }
+        @media (max-width: 640px) { .game-title-epic { font-size: 3.2rem; } }
+        @keyframes water-text-flow { 0% { background-position: 0% 0%; } 100% { background-position: 0% 100%; } }
+        @keyframes float-title { 0% { transform: translateY(0) scale(1); } 100% { transform: translateY(-10px) scale(1.02); } }
+
+        .menu-dive-epic { animation: menu-flip-down 1.2s cubic-bezier(0.5, 0, 0.2, 1) forwards; pointer-events: none; }
+        @keyframes menu-flip-down { 0% { transform: rotateX(0deg) scale(1); opacity: 1; } 100% { transform: rotateX(90deg) scale(1.5) translateZ(-600px); opacity: 0; filter: blur(25px); } }
+
+        /* --- FONDO OCEÁNICO (JUEGO) INTACTO --- */
+        .ocean-background { 
+            position: absolute; top: -5%; left: -5%; width: 110%; height: 110%; z-index: 0; overflow: hidden; animation: deep-ocean-sway 20s ease-in-out infinite alternate;
+        }
+        @keyframes deep-ocean-sway { 0% { transform: scale(1) translate(0, 0); } 100% { transform: scale(1.02) translate(10px, -5px); } }
+        .sea { position: absolute; left: 0; width: 100%; height: 50%; position: relative; overflow: hidden; }
+        .green-sea { top: 0; background: #2fac67; } .red-sea { bottom: 0; background: #e30613; }
+        .blending-zone { position: absolute; top: 50%; left: 0; width: 100%; height: 300px; transform: translateY(-50%); background: linear-gradient(to bottom, #2fac67, #e30613); filter: blur(60px) contrast(1.5); z-index: 1; }
+        
+        .god-rays {
+            position: absolute; top: -20%; left: -20%; width: 140%; height: 100%; z-index: 1; pointer-events: none;
+            background: repeating-linear-gradient(105deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.05) 5%, rgba(255, 255, 255, 0.15) 10%, rgba(255, 255, 255, 0.05) 15%, rgba(255, 255, 255, 0) 20%);
+            mask-image: linear-gradient(to bottom, black 0%, transparent 80%); -webkit-mask-image: linear-gradient(to bottom, black 0%, transparent 80%);
+            animation: rays-sway 10s ease-in-out infinite alternate; mix-blend-mode: screen;
+        }
+        @keyframes rays-sway { 0% { transform: translateX(0) rotate(0deg); } 100% { transform: translateX(-20px) rotate(2deg); } }
+
+        /* --- TIBURONES CORREGIDOS --- */
+        .sea-life-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; z-index: 2; }
+        .sea-life { position: absolute; will-change: transform; pointer-events: none; }
+        
+        .shark-container { width: 220px; height: 90px; }
+        .shark-physics-body { width: 100%; height: 100%; color: #000000; filter: url(#water-physics); }
+
+        .shark-tail { transform-origin: 210px 75px; animation: shark-swim-tail 0.6s ease-in-out infinite alternate; }
+        .shark-body { transform-origin: 150px 75px; animation: shark-swim-body 0.6s ease-in-out infinite alternate-reverse; }
+
+        @keyframes shark-swim-tail { 0% { transform: rotate(20deg); } 100% { transform: rotate(-20deg); } }
+        @keyframes shark-swim-body { 0% { transform: translateY(-6px) rotate(-4deg); } 100% { transform: translateY(6px) rotate(4deg); } }
+
+        .shark-container.foreground { z-index: 50; opacity: 0.35; mix-blend-mode: overlay; filter: drop-shadow(10px 10px 5px rgba(0,0,0,0.5)); }
+        .shark-container.normal { z-index: 1; opacity: 0.2; mix-blend-mode: overlay; filter: drop-shadow(5px 5px 3px rgba(0,0,0,0.3)); }
+        .shark-container.background { z-index: 0; opacity: 0.1; mix-blend-mode: overlay; filter: blur(2px); }
+
+        /* CORRECCIÓN DE DIRECCIÓN: Los tiburones enfrentan hacia donde nadan */
+        @keyframes swim-curve-ltr { 
+            0% { transform: translateX(-300px) translateY(0) scaleX(calc(var(--scale) * -1)) scaleY(var(--scale)); }
+            50% { transform: translateX(50vw) translateY(30px) scaleX(calc(var(--scale) * -1)) scaleY(var(--scale)); }
+            100% { transform: translateX(calc(100vw + 300px)) translateY(-15px) scaleX(calc(var(--scale) * -1)) scaleY(var(--scale)); } 
+        }
+        @keyframes swim-curve-rtl { 
+            0% { transform: translateX(calc(100vw + 300px)) translateY(0) scale(var(--scale), var(--scale)); }
+            50% { transform: translateX(50vw) translateY(-30px) scale(var(--scale), var(--scale)); }
+            100% { transform: translateX(-300px) translateY(15px) scale(var(--scale), var(--scale)); } 
+        }
+
+        /* --- EFECTO DE BARAJEO: TORNADO DE PANTALLA CON AGUA DISTORSIONADA --- */
+        .screen-water-whirlpool {
+            animation: whirlpool-screen-anim 3.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+            transform-origin: center center;
+        }
+        @keyframes whirlpool-screen-anim {
+            0% { transform: scale(1) rotateZ(0deg); filter: url(#whirlpool-warp) blur(0px); opacity: 1; }
+            30% { transform: scale(0.1) rotateZ(1080deg); filter: url(#whirlpool-warp) blur(10px) hue-rotate(45deg); opacity: 0.2; }
+            70% { transform: scale(0.1) rotateZ(2160deg); filter: url(#whirlpool-warp) blur(10px) hue-rotate(-45deg); opacity: 0.2; }
+            100% { transform: scale(1) rotateZ(3600deg); filter: url(#whirlpool-warp) blur(0px); opacity: 1; }
+        }
+
+        .cards-whirlpool-suck { animation: whirlpool-cards-anim 3.5s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+        @keyframes whirlpool-cards-anim {
+            0% { transform: translate3d(0,0,0) scale(1) rotate(0deg); filter: blur(0); }
+            30% { transform: translate3d(var(--move-x), -50vh, -200px) scale(0) rotateZ(1080deg); filter: blur(10px); opacity: 0; }
+            70% { transform: translate3d(var(--move-x), -50vh, -200px) scale(0) rotateZ(2160deg); filter: blur(10px); opacity: 0; }
+            100% { transform: translate3d(0,0,0) scale(1) rotateZ(3600deg); filter: blur(0); opacity: 1; }
+        }
+
+        /* Cartas Base */
+        .card-deck { position: relative; cursor: pointer; transition: transform 0.2s ease, filter 0.2s ease; z-index: 10; animation: float-effect 4s ease-in-out infinite; will-change: transform; transform-style: preserve-3d; }
+        @keyframes float-effect { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+        .card-deck:hover { transform: scale(1.1) translateY(-10px); filter: drop-shadow(0 15px 25px rgba(0,0,0,0.5)); animation-play-state: paused; z-index: 50; }
+        
+        .card-deck img { position: absolute; width: 100%; height: 100%; object-fit: contain; border-radius: 12px; transition: transform 0.3s ease; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.4)); }
+        .card-deck img:nth-child(1) { transform: rotate(-4deg); } .card-deck img:nth-child(2) { transform: rotate(3deg); } .card-deck img:nth-child(3) { transform: rotate(-2deg); }
+        
+        /* --- NUEVO EFECTO AL ROBAR CARTA: HYDRO POP IMPRESIONANTE (SIN PARTÍCULAS) --- */
+        .card-hydro-pop {
+            animation: hydro-pop-anim 0.8s cubic-bezier(0.1, 0.8, 0.2, 1) forwards !important;
+            z-index: 2500 !important;
+        }
+        @keyframes hydro-pop-anim {
+            0% { transform: translateZ(0) scale(1) rotate(0deg); opacity: 1; }
+            40% { transform: translate3d(0, -200px, 300px) scale(2.5) rotateY(180deg) rotateZ(-10deg); opacity: 1; filter: drop-shadow(0 30px 40px rgba(14, 165, 233, 0.8)); }
+            100% { transform: translate3d(0, 100px, 600px) scale(4) rotateY(360deg) rotateZ(20deg); opacity: 0; filter: blur(5px); }
+        }
+
+        #modal-overlay { background-color: rgba(0, 0, 0, 0.85); backdrop-filter: blur(12px); perspective: 2000px; transition: opacity 0.3s ease; }
+        #card-modal-content { transform-style: preserve-3d; position: relative; display: flex; align-items: center; justify-content: center; }
+        
+        .modal-enter-epic { opacity: 1; transform: scale(1); animation: modal-hydro-in 0.4s ease-out forwards; }
+        @keyframes modal-hydro-in {
+            0% { transform: scale(0.8) translateY(100px); opacity: 0; }
+            100% { transform: scale(1) translateY(0); opacity: 1; filter: drop-shadow(0 15px 30px rgba(0,0,0,0.8)); }
+        }
+
+        .modal-exit-epic { animation: epic-burn-out 0.4s cubic-bezier(0.8, 0, 1, 1) forwards; }
+        @keyframes epic-burn-out {
+            0% { transform: scale(1); opacity: 1; filter: brightness(1) blur(0); }
+            100% { transform: scale(0.2) translateY(-200px); opacity: 0; filter: brightness(3) blur(10px); }
+        }
+
+        /* Botón de Cerrar (X) Estilizado */
+        .epic-close-btn {
+            position: absolute; top: -20px; right: -20px; width: 50px; height: 50px;
+            background: linear-gradient(135deg, #ef4444, #991b1b); color: white; font-family: Arial, Helvetica, sans-serif; font-size: 30px; font-weight: bold;
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            border: 3px solid #fff; box-shadow: 0 5px 20px rgba(0,0,0,0.8), inset 0 0 10px rgba(255,255,255,0.5);
+            cursor: pointer; transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); z-index: 3000; line-height: 1;
+        }
+        .epic-close-btn:hover { background: #dc2626; transform: scale(1.2) rotate(90deg); box-shadow: 0 0 20px rgba(239,68,68,0.8); }
+
+        /* --- SCROLLBAR PARA MODAL DE REGISTRO --- */
+        .registro-scroll::-webkit-scrollbar { width: 6px; }
+        .registro-scroll::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.05); border-radius: 10px; margin: 5px; }
+        .registro-scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 10px; }
+        .registro-scroll::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.4); }
+
+    </style>
+</head>
+<body class="m-0 p-0 text-white">
+
+    <!-- Filtros SVG para físicas y remolinos -->
+    <svg width="0" height="0" class="hidden">
+        <filter id="water-physics">
+            <feTurbulence type="fractalNoise" baseFrequency="0.015 0.05" numOctaves="1" result="warp">
+                <animate attributeName="baseFrequency" values="0.015 0.05; 0.025 0.08; 0.015 0.05" dur="1.5s" repeatCount="indefinite" />
+            </feTurbulence>
+            <feDisplacementMap xChannelSelector="R" yChannelSelector="G" scale="12" in="SourceGraphic" in2="warp" />
+        </filter>
+
+        <!-- Filtro Exclusivo para el Remolino de Agua (Barajeo) -->
+        <filter id="whirlpool-warp">
+            <feTurbulence type="fractalNoise" baseFrequency="0.01" numOctaves="1" result="warp">
+                <animate attributeName="baseFrequency" values="0.01; 0.05; 0.01" dur="3.5s" />
+            </feTurbulence>
+            <feDisplacementMap xChannelSelector="R" yChannelSelector="G" in="SourceGraphic" in2="warp">
+                <animate attributeName="scale" values="0; 150; 0" dur="3.5s" />
+            </feDisplacementMap>
+        </filter>
+    </svg>
+    
+    <div class="white-flash" id="flash-bang"></div>
+
+    <!-- PANTALLA DE CARGA: BRÚJULA (9 SEGUNDOS, EXPLOSIÓN CON GRAVEDAD) -->
+    <div id="loading-screen">
+        <div class="realistic-compass" id="compass">
+            <div class="compass-case">
+                <div class="compass-face"></div>
+                <div class="compass-needle-wrapper" id="needle-container">
+                    <div class="compass-needle-north"></div>
+                    <div class="compass-needle-south"></div>
+                    <div class="compass-pin"></div>
+                </div>
+                <div class="compass-glass-container">
+                    <div class="glass-shard s-1"></div><div class="glass-shard s-2"></div>
+                    <div class="glass-shard s-3"></div><div class="glass-shard s-4"></div>
+                    <div class="glass-shard s-5"></div><div class="glass-shard s-6"></div>
+                    <div class="glass-shard s-7"></div><div class="glass-shard s-8"></div>
+                </div>
+            </div>
+        </div>
+        <div class="loading-text" id="loading-text">NAVEGANDO...</div>
+    </div>
+
+    <!-- REGISTRO MODAL: SE MUESTRA SI EL USUARIO NO ESTÁ REGISTRADO -->
+    <div id="registration-modal" class="hidden fixed inset-0 z-[3500] flex flex-col items-center justify-center p-4 bg-slate-900/95 backdrop-blur-md">
+        <div class="bg-slate-800 border border-slate-600 rounded-2xl p-8 max-w-md w-full shadow-2xl max-h-[90vh] overflow-y-auto registro-scroll">
+            <h2 class="text-3xl font-bold text-white mb-6 text-center" style="font-family: Arial, sans-serif;">Registro</h2>
+            <form id="registration-form" class="space-y-4">
+                <div>
+                    <input type="text" name="Nombre completo" required placeholder="Nombre completo *" class="w-full bg-slate-700 text-white px-4 py-3 rounded-lg outline-none focus:ring-2 focus:ring-yellow-500">
+                </div>
+                <div>
+                    <input type="email" name="Correo electronico" required placeholder="Correo electrónico *" class="w-full bg-slate-700 text-white px-4 py-3 rounded-lg outline-none focus:ring-2 focus:ring-yellow-500">
+                </div>
+                <div>
+                    <input type="text" name="Ciudad" required placeholder="Ciudad *" class="w-full bg-slate-700 text-white px-4 py-3 rounded-lg outline-none focus:ring-2 focus:ring-yellow-500">
+                </div>
+                <div>
+                    <input type="tel" name="Telefono" placeholder="Teléfono (Opcional)" class="w-full bg-slate-700 text-white px-4 py-3 rounded-lg outline-none focus:ring-2 focus:ring-yellow-500">
+                </div>
+                <div>
+                    <input type="text" name="Organismo" placeholder="Organismo, Escuela o Empresa (Opcional)" class="w-full bg-slate-700 text-white px-4 py-3 rounded-lg outline-none focus:ring-2 focus:ring-yellow-500">
+                </div>
+                <button type="submit" id="submit-btn" class="w-full bg-gradient-to-r from-yellow-500 to-yellow-600 text-slate-900 font-bold py-3 rounded-lg mt-4 hover:scale-105 transition-transform shadow-[0_0_15px_rgba(250,204,21,0.5)]">
+                    ENTRAR AL JUEGO
+                </button>
+                <p id="form-message" class="text-center text-sm mt-4 hidden font-bold"></p>
+            </form>
+        </div>
+    </div>
+
+    <!-- MENÚ DE INICIO -->
+    <div id="main-menu" class="hidden fixed inset-0 z-40 flex flex-col items-center justify-center p-4">
+        <div class="relative flex flex-col items-center justify-center z-10 w-full h-full" id="menu-content">
+            <div class="title-wrapper">
+                <h1 class="game-title-epic">Lanchas y Tiburones</h1>
+            </div>
+            
+            <!-- Contenedor de Logos de Socios -->
+            <div class="flex items-center justify-center gap-6 mb-12 w-full max-w-[300px] sm:max-w-sm md:max-w-md">
+                <img src="https://images4.imagebam.com/6d/71/09/ME1A51I1_o.png" alt="Marcas de socios" class="w-1/2 drop-shadow-2xl object-contain">
+                <img src="https://images4.imagebam.com/f5/ea/e7/ME1BPWJK_o.png" alt="Nueva Marca" class="w-1/2 drop-shadow-2xl object-contain">
+            </div>
+            
+            <button id="play-button" class="bg-gradient-to-r from-yellow-500 to-yellow-300 text-gray-900 font-black py-4 px-16 rounded-full border-4 border-yellow-100 text-2xl sm:text-3xl transform transition-transform duration-300 hover:scale-110 shadow-[0_0_50px_rgba(250,204,21,1)]">
+                ZARPAR
+            </button>
+        </div>
+    </div>
+
+    <!-- FONDO OCEÁNICO (JUEGO) (Gira con el remolino) -->
+    <div class="ocean-background" id="ocean-background">
+        <div class="sea green-sea"></div>
+        <div class="blending-zone"></div>
+        <div class="sea red-sea"></div>
+        <div class="god-rays"></div>
+        <div class="sea-life-container" id="sea-life-container"></div>
+    </div>
+
+    <!-- CONTENEDOR DEL JUEGO (También gira en el remolino) -->
+    <div id="game-container" class="hidden relative w-full h-screen z-10">
+        <button id="back-to-menu-button" class="fixed top-3 left-3 sm:top-4 sm:left-4 z-[1000] w-12 h-12 bg-black/40 backdrop-blur-md rounded-full flex items-center justify-center border-2 border-white/30 hover:bg-black/60 transform hover:scale-110 transition-all shadow-lg">
+             <svg class="w-6 h-6 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" /></svg>
+        </button>
+        <button id="mute-button" class="fixed top-3 right-3 sm:top-4 sm:right-4 z-[1000] w-12 h-12 bg-black/40 backdrop-blur-md rounded-full flex items-center justify-center border-2 border-white/30 hover:bg-black/60 transform hover:scale-110 transition-all shadow-lg">
+            <svg id="sound-on-icon" class="w-6 h-6 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 0 1 0 12.728M16.463 8.288a5.25 5.25 0 0 1 0 7.424M6.75 8.25l4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75Z" /></svg>
+            <svg id="sound-off-icon" class="w-6 h-6 text-white hidden" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M17.25 9.75 19.5 12m0 0 2.25 2.25M19.5 12l2.25-2.25M19.5 12l-2.25 2.25m-10.5-6.375a9 9 0 0 1 12.728 0M16.463 8.288a5.25 5.25 0 0 1 0 7.424M6.75 8.25l4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75Z" /></svg>
+        </button>
+        
+        <div class="relative z-10 flex flex-col items-center justify-around w-full h-screen p-6 sm:p-8 lg:p-12">
+            <!-- Mazo Lanchas -->
+            <div id="lanchas-deck" class="w-32 h-48 sm:w-40 sm:h-56 md:w-48 md:h-72 card-deck" style="--move-x: 100%;">
+                <img src="https://images4.imagebam.com/56/a1/1f/ME163JZS_o.png" alt="Mazo Lanchas"><img src="https://images4.imagebam.com/56/a1/1f/ME163JZS_o.png" alt="Mazo Lanchas"><img src="https://images4.imagebam.com/56/a1/1f/ME163JZS_o.png" alt="Mazo Lanchas">
+            </div>
+            
+            <button id="reset-button" class="bg-gradient-to-b from-gray-700 to-gray-900 text-white font-bold py-4 px-12 text-xl rounded-full border-2 border-gray-400 transform hover:scale-110 transition-transform shadow-[0_15px_30px_rgba(0,0,0,0.6)] z-20">
+                BARAJEAR
+            </button>
+            
+            <!-- Mazo Tiburones -->
+            <div id="tiburones-deck" class="w-32 h-48 sm:w-40 sm:h-56 md:w-48 md:h-72 card-deck" style="--move-x: -100%;">
+                <img src="https://images4.imagebam.com/ef/6d/9c/ME163KA7_o.png" alt="Mazo Tiburones"><img src="https://images4.imagebam.com/ef/6d/9c/ME163KA7_o.png" alt="Mazo Tiburones"><img src="https://images4.imagebam.com/ef/6d/9c/ME163KA7_o.png" alt="Mazo Tiburones">
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE CARTA ROBADA -->
+    <div id="modal-overlay" class="hidden fixed inset-0 w-full h-full z-[1001] items-center justify-center p-4">
+        <div id="card-modal-content">
+            <img id="drawn-card-img" src="" alt="Carta Revelada" class="max-w-[85vw] sm:max-w-xs md:max-w-sm max-h-[80vh] rounded-2xl shadow-[0_0_60px_rgba(0,0,0,0.9)]">
+            <div class="epic-close-btn" id="close-modal-btn">&times;</div>
+        </div>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const loadingScreen = document.getElementById('loading-screen');
+        const compass = document.getElementById('compass');
+        const needleContainer = document.getElementById('needle-container');
+        const loadingText = document.getElementById('loading-text');
+        const flashBang = document.getElementById('flash-bang');
+        
+        const registrationModal = document.getElementById('registration-modal');
+        const registrationForm = document.getElementById('registration-form');
+        const formMessage = document.getElementById('form-message');
+        const submitBtn = document.getElementById('submit-btn');
+        // --- COLOCA AQUÍ LA URL DE TU GOOGLE APPS SCRIPT ---
+        const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxVj1o27U6s2t_rc5OwI9NtnveHhMQOME2IueA8B990MHkhBr3f0qzbBOnZcwVZuJBOFw/exec'; 
+
+        const mainMenu = document.getElementById('main-menu');
+        const menuContent = document.getElementById('menu-content');
+        const oceanBackground = document.getElementById('ocean-background');
+        const gameContainer = document.getElementById('game-container');
+        const playButton = document.getElementById('play-button');
+        
+        const cardModalContent = document.getElementById('card-modal-content');
+        const modalOverlay = document.getElementById('modal-overlay');
+        const drawnCardImg = document.getElementById('drawn-card-img');
+        const seaLifeContainer = document.getElementById('sea-life-container');
+
+        const lanchasCardUrls = ["https://images4.imagebam.com/89/c5/23/ME163JS4_o.png","https://images4.imagebam.com/e6/59/1e/ME163JS9_o.png","https://images4.imagebam.com/ac/25/9f/ME163JVJ_o.png","https://images4.imagebam.com/a9/9e/ed/ME163JVY_o.png","https://images4.imagebam.com/ee/de/02/ME163JWB_o.png","https://images4.imagebam.com/08/4f/9a/ME163JXB_o.png","https://images4.imagebam.com/6d/60/4a/ME163JXE_o.png","https://images4.imagebam.com/b7/db/89/ME163JXN_o.png","https://images4.imagebam.com/64/36/44/ME164D7C_o.png","https://images4.imagebam.com/c8/06/89/ME164D6Z_o.png","https://images4.imagebam.com/fa/e0/6c/ME164D81_o.png","https://images4.imagebam.com/0b/e7/9d/ME164D8Y_o.png","https://images4.imagebam.com/3b/00/10/ME164D8K_o.png","https://images4.imagebam.com/c5/08/f8/ME164D98_o.png","https://images4.imagebam.com/7d/bb/52/ME164D9H_o.png","https://images4.imagebam.com/56/81/4c/ME164DAI_o.png","https://images4.imagebam.com/15/20/4c/ME164DB8_o.png","https://images4.imagebam.com/91/52/b1/ME164DBP_o.png","https://images4.imagebam.com/87/97/1c/ME164DCI_o.png","https://images4.imagebam.com/2e/9f/e4/ME164DDG_o.png","https://images4.imagebam.com/d7/e5/d1/ME164DDS_o.png","https://images4.imagebam.com/fe/78/94/ME164DF3_o.png","https://images4.imagebam.com/bf/90/02/ME164DH9_o.png","https://images4.imagebam.com/d7/24/2a/ME164DI5_o.png"];
+        const tiburonesCardUrls = ["https://images4.imagebam.com/f5/38/81/ME163K2H_o.png","https://images4.imagebam.com/99/42/d8/ME163K3C_o.png","https://images4.imagebam.com/c4/60/61/ME163K4A_o.png","https://images4.imagebam.com/ca/68/68/ME163K57_o.png","https://images4.imagebam.com/f0/1b/83/ME163K58_o.png","https://images4.imagebam.com/42/3e/3b/ME163K5T_o.png","https://images4.imagebam.com/b1/37/74/ME163K65_o.png","https://images4.imagebam.com/eb/0c/cb/ME163K7A_o.png","https://images4.imagebam.com/50/b5/f7/ME163K88_o.png","https://images4.imagebam.com/d9/1c/df/ME163K8Y_o.png","https://images4.imagebam.com/ac/60/04/ME163K9X_o.png","https://images4.imagebam.com/ef/13/03/ME163KA1_o.png","https://images4.imagebam.com/53/81/72/ME164F0G_o.png","https://images4.imagebam.com/b6/00/aa/ME164F0X_o.png","https://images4.imagebam.com/dc/07/b7/ME164FU9_o.png","https://images4.imagebam.com/9e/85/8d/ME164FW5_o.png","https://images4.imagebam.com/55/34/86/ME164FY3_o.png","https://images4.imagebam.com/1a/42/60/ME164FZN_o.png","https://images4.imagebam.com/4b/5b/6e/ME164G2P_o.png","https://images4.imagebam.com/41/4d/10/ME164G3O_o.png","https://images4.imagebam.com/ce/54/af/ME164G4A_o.png","https://images4.imagebam.com/23/e3/0c/ME164G6R_o.png","https://images4.imagebam.com/4a/fb/13/ME164GA3_o.png","https://images4.imagebam.com/fd/91/e6/ME164GAP_o.png"];
+
+        function preloadCardImages() {
+            const allCards = [...lanchasCardUrls, ...tiburonesCardUrls];
+            allCards.forEach(url => { const img = new Image(); img.src = url; });
+        }
+        preloadCardImages();
+
+        // --- LÓGICA DE REGISTRO ---
+        function checkRegistrationAndInit() {
+            createPhysicsFluidSharks(); 
+            if (localStorage.getItem('registered_lanchas') === 'true') {
+                mainMenu.classList.remove('hidden');
+            } else {
+                registrationModal.classList.remove('hidden');
+            }
+        }
+
+        registrationForm.addEventListener('submit', e => {
+            e.preventDefault();
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Enviando...';
+            formMessage.classList.remove('hidden');
+            formMessage.textContent = '';
+
+            const formData = new FormData(registrationForm);
+
+            fetch(SCRIPT_URL, { method: 'POST', body: formData })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.result === 'success' || data.result === 'duplicate') {
+                        localStorage.setItem('registered_lanchas', 'true');
+                        registrationModal.classList.add('hidden');
+                        mainMenu.classList.remove('hidden');
+                    } else {
+                        throw new Error("Error del servidor");
+                    }
+                })
+                .catch(error => {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'ENTRAR AL JUEGO';
+                    formMessage.classList.remove('text-green-400');
+                    formMessage.classList.add('text-red-400');
+                    formMessage.textContent = 'Hubo un error de conexión. Asegúrate de agregar el link de tu script en el código.';
+                });
+        });
+
+        // --- ANIMACIÓN DE BRÚJULA ---
+        needleContainer.classList.add('needle-going-crazy');
+        
+        setTimeout(() => {
+            compass.classList.add('compass-exploding');
+            loadingText.style.display = 'none';
+            flashBang.classList.add('active');
+            playGlassShatterSound();
+            
+            setTimeout(() => {
+                loadingScreen.style.display = 'none';
+                checkRegistrationAndInit(); // Verifica el registro antes de mostrar el menú
+            }, 800); 
+            
+        }, 9000); 
+
+        let currentLanchasDeck = [], currentTiburonesDeck = [], audioCtx, masterGain, isMuted = false, isMusicPlaying = false, musicNodes = { loopId: null };
+        
+        const lanchasDeckEl = document.getElementById('lanchas-deck');
+        const tiburonesDeckEl = document.getElementById('tiburones-deck');
+        const resetButton = document.getElementById('reset-button');
+        const muteButton = document.getElementById('mute-button');
+        const soundOnIcon = document.getElementById('sound-on-icon');
+        const soundOffIcon = document.getElementById('sound-off-icon');
+        const backToMenuButton = document.getElementById('back-to-menu-button');
+        const closeModalBtn = document.getElementById('close-modal-btn');
+        
+        function shuffle(a){
+            for(let i=a.length-1;i>0;i--){
+                const j=Math.floor(Math.random()*(i+1));
+                [a[i],a[j]]=[a[j],a[i]]
+            }
+            return a;
+        }
+
+        function initializeDecks(){
+            currentLanchasDeck=shuffle([...lanchasCardUrls]);
+            currentTiburonesDeck=shuffle([...tiburonesCardUrls]);
+        }
+
+        // --- NUEVO EFECTO DE ROBAR CARTA: HYDRO POP (SIN PARTÍCULAS) ---
+        function drawCard(deckType){
+            initAudio();
+            const deckEl = deckType === 'lanchas' ? lanchasDeckEl : tiburonesDeckEl;
+            let deck = (deckType === 'lanchas') ? currentLanchasDeck : currentTiburonesDeck;
+            let originalDeck = (deckType === 'lanchas') ? lanchasCardUrls : tiburonesCardUrls;
+            
+            if(deck.length===0) deck.push(...shuffle([...originalDeck]));
+            const cardUrl = deck.pop();
+            
+            (deckType==='lanchas')?playLanchaSound():playTiburonSound();
+
+            const topCardImg = deckEl.lastElementChild;
+            topCardImg.classList.add('card-hydro-pop'); 
+            
+            setTimeout(() => {
+                topCardImg.classList.remove('card-hydro-pop');
+                showCardModal(cardUrl);
+            }, 800); 
+        }
+        
+        function showCardModal(url){
+            drawnCardImg.src=url;
+            modalOverlay.classList.remove('hidden');
+            modalOverlay.classList.add('flex');
+            cardModalContent.classList.remove('modal-exit-epic');
+            cardModalContent.classList.add('modal-enter-epic');
+        }
+
+        function hideCardModal(){
+            cardModalContent.classList.remove('modal-enter-epic');
+            cardModalContent.classList.add('modal-exit-epic');
+            setTimeout(() => {
+                if (cardModalContent.classList.contains('modal-exit-epic')) {
+                    modalOverlay.classList.add('hidden');
+                    modalOverlay.classList.remove('flex');
+                    drawnCardImg.src="";
+                }
+            }, 400); 
+        }
+
+        /* --- TIBURONES CON FÍSICAS FLUIDAS CORRECTAS --- */
+        function createPhysicsFluidSharks() {
+            seaLifeContainer.innerHTML = '';
+            for (let i = 0; i < 4; i++) { createFluidShark('background'); }
+            for (let i = 0; i < 3; i++) { createFluidShark('normal'); }
+            for (let i = 0; i < 2; i++) { createFluidShark('foreground'); }
+        }
+
+        function createFluidShark(type) {
+            const el = document.createElement('div');
+            el.classList.add('sea-life', 'shark-container', type);
+            let s, y, speedMult;
+            
+            if (type === 'foreground') { s = Math.random() * 0.25 + 0.3; y = Math.random() * 80 + 10; speedMult = 1.0; } 
+            else if (type === 'background') { s = Math.random() * 0.15 + 0.15; y = Math.random() * 95; speedMult = 0.6; } 
+            else { s = Math.random() * 0.2 + 0.25; y = Math.random() * 90 + 5; speedMult = 0.8; }
+            
+            const dur = (Math.random() * 15 + 20) / speedMult;
+            const del = Math.random() * -40;
+            const dir = Math.random() > 0.5 ? 'ltr' : 'rtl';
+            
+            el.style.setProperty('--scale', s);
+            el.style.top = `${y}%`;
+            el.style.animation = `swim-curve-${dir} ${dur}s ease-in-out ${del}s infinite`;
+
+            const animatedSVG = `
+                <svg viewBox="0 0 300 150" class="shark-physics-body" fill="currentColor">
+                    <g class="shark-tail"><path d="M 230 75 L 210 75 Q 220 50 280 10 Q 260 50 250 75 Q 260 95 270 120 Q 240 100 210 75 Z" /></g>
+                    <g class="shark-body"><path d="M 30 75 Q 100 50 130 50 L 150 15 L 170 55 Q 230 55 230 75 Q 230 95 190 85 L 150 90 L 130 130 L 120 90 Q 100 85 30 75 Z" /></g>
+                </svg>
+            `;
+
+            el.innerHTML = animatedSVG;
+            seaLifeContainer.appendChild(el);
+        }
+
+        /* --- SONIDOS --- */
+        function playGlassShatterSound() {
+            if(!audioCtx) return;
+            const bS = audioCtx.sampleRate * 0.8; 
+            const nB = audioCtx.createBuffer(1, bS, audioCtx.sampleRate);
+            const data = nB.getChannelData(0);
+            for (let i = 0; i < bS; i++) data[i] = Math.random() * 2 - 1;
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = nB;
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'highpass';
+            filter.frequency.setValueAtTime(5000, audioCtx.currentTime);
+            const g = audioCtx.createGain();
+            g.gain.setValueAtTime(1, audioCtx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.8);
+            noise.connect(filter).connect(g).connect(masterGain);
+            noise.start(); noise.stop(audioCtx.currentTime + 0.8);
+        }
+
+        function playSound(type) {
+            if(!audioCtx) return;
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            
+            if (type === 'lancha') {
+                const filter = audioCtx.createBiquadFilter();
+                o.type = 'sawtooth';
+                o.frequency.setValueAtTime(100, audioCtx.currentTime);
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(3000, audioCtx.currentTime);
+                filter.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 1.2);
+                filter.Q.value = 15;
+                g.gain.setValueAtTime(0, audioCtx.currentTime);
+                g.gain.linearRampToValueAtTime(0.5, audioCtx.currentTime + 0.1);
+                g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 1.2);
+                o.connect(filter).connect(g).connect(masterGain);
+                o.start(); o.stop(audioCtx.currentTime + 1.2);
+            } 
+            else if (type === 'tiburon') {
+                o.type = 'sine';
+                o.frequency.setValueAtTime(120, audioCtx.currentTime);
+                o.frequency.exponentialRampToValueAtTime(20, audioCtx.currentTime + 1);
+                g.gain.setValueAtTime(0, audioCtx.currentTime);
+                g.gain.linearRampToValueAtTime(1, audioCtx.currentTime + 0.1);
+                g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 1);
+                o.connect(g).connect(masterGain);
+                o.start(); o.stop(audioCtx.currentTime + 1);
+            }
+            else if (type === 'tornado') {
+                const bS = audioCtx.sampleRate * 3.5; 
+                const nB = audioCtx.createBuffer(1, bS, audioCtx.sampleRate);
+                const data = nB.getChannelData(0);
+                for (let i = 0; i < bS; i++) data[i] = Math.random() * 2 - 1;
+                const noise = audioCtx.createBufferSource();
+                noise.buffer = nB;
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(200, audioCtx.currentTime);
+                filter.frequency.exponentialRampToValueAtTime(2000, audioCtx.currentTime + 1.7);
+                filter.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 3.5);
+                const gn = audioCtx.createGain();
+                gn.gain.setValueAtTime(0.01, audioCtx.currentTime);
+                gn.gain.linearRampToValueAtTime(1, audioCtx.currentTime + 1.7);
+                gn.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 3.5);
+                noise.connect(filter).connect(gn).connect(masterGain);
+                noise.start(); noise.stop(audioCtx.currentTime + 3.5);
+            }
+        }
+        
+        function playLanchaSound() { playSound('lancha'); }
+        function playTiburonSound() { playSound('tiburon'); }
+
+        let bgMusic = null;
+
+        function playBackgroundMusic() {
+            if (isMusicPlaying) return;
+            isMusicPlaying = true;
+            if (!bgMusic) {
+                bgMusic = new Audio('https://image2url.com/r2/default/audio/1774946790352-5849c28d-6c09-4df2-8afd-42cd3e6bf7de.mp3');
+                bgMusic.loop = true;
+                bgMusic.volume = 0.4;
+            }
+            bgMusic.muted = isMuted;
+            bgMusic.play().catch(e => console.error("Audio auto-play prevented:", e));
+        }
+        
+        function stopBackgroundMusic(){
+            if(!isMusicPlaying || !bgMusic) return;
+            bgMusic.pause();
+            bgMusic.currentTime = 0;
+            isMusicPlaying=false;
+        }
+
+        function initAudio(){
+            if(audioCtx)return;
+            try{
+                audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+                masterGain=audioCtx.createGain();
+                masterGain.gain.value=isMuted?0:1;
+                masterGain.connect(audioCtx.destination);
+                playBackgroundMusic();
+            } catch(e) { console.error("Web Audio API no soportado"); }
+        }
+
+        /* --- ANIMACIÓN BARAJEO: REMOLINO LÍQUIDO --- */
+        let isShuffling = false;
+
+        function triggerWaterTornadoShuffle(){
+            if(isShuffling) return;
+            isShuffling = true;
+            initAudio();
+            playSound('tornado');
+            
+            gameContainer.classList.add('screen-water-whirlpool');
+            oceanBackground.classList.add('screen-water-whirlpool');
+            
+            lanchasDeckEl.classList.add('cards-whirlpool-suck');
+            tiburonesDeckEl.classList.add('cards-whirlpool-suck');
+            
+            setTimeout(() => {
+                initializeDecks();
+                
+                gameContainer.classList.remove('screen-water-whirlpool');
+                oceanBackground.classList.remove('screen-water-whirlpool');
+                lanchasDeckEl.classList.remove('cards-whirlpool-suck');
+                tiburonesDeckEl.classList.remove('cards-whirlpool-suck');
+                isShuffling = false;
+            }, 3500); 
+        }
+
+        playButton.addEventListener('click',() => {
+            initAudio();
+            menuContent.classList.add('menu-dive-epic');
+            setTimeout(() => {
+                mainMenu.classList.add('hidden');
+                gameContainer.classList.remove('hidden');
+            }, 1200);
+        });
+        
+        backToMenuButton.addEventListener('click',()=>{
+            gameContainer.classList.add('hidden');
+            mainMenu.classList.remove('hidden');
+            menuContent.classList.remove('menu-dive-epic');
+            stopBackgroundMusic();
+            if(audioCtx){audioCtx.close();audioCtx=null;}
+        });
+        
+        muteButton.addEventListener('click',()=>{
+            if(!audioCtx)initAudio();
+            isMuted=!isMuted;
+            if(masterGain)masterGain.gain.setTargetAtTime(isMuted?0:1,audioCtx.currentTime,0.01);
+            if(bgMusic) bgMusic.muted = isMuted;
+            soundOnIcon.classList.toggle('hidden',isMuted);
+            soundOffIcon.classList.toggle('hidden',!isMuted);
+        });
+        
+        resetButton.addEventListener('click', triggerWaterTornadoShuffle);
+        
+        lanchasDeckEl.addEventListener('click',() => { if(!isShuffling) drawCard('lanchas'); });
+        tiburonesDeckEl.addEventListener('click',() => { if(!isShuffling) drawCard('tiburones'); });
+        
+        modalOverlay.addEventListener('click',e=>{
+            if(e.target.id==='modal-overlay')hideCardModal();
+        });
+        closeModalBtn.addEventListener('click', hideCardModal);
+        
+        initializeDecks();
+    });
+    </script>
+</body>
+</html>
